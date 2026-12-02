@@ -1,162 +1,247 @@
-// Teste da rota /api/leads de ponta a ponta contra o simulador local (tests/mock-pipefy.mjs). Nada vai para o Pipefy real.
-// 1. node tests/mock-pipefy.mjs 4010
-// 2. next dev com PIPEFY_* apontando para o simulador:
-//    PIPEFY_PIPE_ID=303033937 PIPEFY_CLIENT_ID=mock-client PIPEFY_CLIENT_SECRET=mock-secret
-//    PIPEFY_TOKEN_URL=http://127.0.0.1:4010/oauth/token PIPEFY_API_URL=http://127.0.0.1:4010/graphql
-//    Fase "make": só LEAD_WEBHOOK_URL=http://127.0.0.1:4010/make. Fase "pipe-errado": as mesmas PIPEFY_* com PIPEFY_PIPE_ID=307417378.
-// 3. node tests/leads-route.e2e.mjs http://localhost:3005 http://127.0.0.1:4010 [pipefy|make|pipe-errado]
-import { randomUUID } from "node:crypto";
+// node tests/leads-route.e2e.mjs — inicia o Next e um CRM simulado no loopback.
 import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import { createServer } from "node:http";
+import { once } from "node:events";
+import { setTimeout as delay } from "node:timers/promises";
+import { fileURLToPath } from "node:url";
+import { after, before, test } from "node:test";
 
-const [site = "http://localhost:3005", mock = "http://127.0.0.1:4010", phase = "pipefy"] = process.argv.slice(2);
-const results = [];
-async function check(name, fn) {
-  try { await fn(); results.push(["PASS", name]); console.log(`PASS | ${name}`); }
-  catch (error) { results.push(["FAIL", name]); console.log(`FAIL | ${name} | ${error.message.split("\n")[0]}`); }
+const token = "token-local-de-teste";
+const cards = new Map();
+const attempts = [];
+const unexpected = [];
+let mode = "accepted";
+let site;
+let next;
+let serverOutput = "";
+
+function respond(response, status, body) {
+  response.writeHead(status, { "Content-Type": "application/json" });
+  response.end(JSON.stringify(body));
 }
-const control = (path, body) => fetch(mock + path, { method: body ? "POST" : "GET", body: body ? JSON.stringify(body) : undefined }).then(r => r.json());
-const lead = (extra = {}) => ({
-  leadId: randomUUID(), role: "Proprietário", revenue: "40k-60k",
-  name: "Cliente Teste E2E", email: "e2e@oficina.test", phone: "(16) 99622-7258", company: "Oficina E2E",
-  consent: true, attribution: { utm_source: "google", utm_medium: "cpc", utm_campaign: "teste", utm_content: "", utm_term: "" },
-  landingPage: "http://localhost:3005/?utm_source=google", website: "", elapsedMs: 9000, ...extra,
+
+const mock = createServer(async (request, response) => {
+  if (request.method !== "POST" || request.url !== "/webhooks/in/teste" ||
+      request.headers.authorization !== "Bearer " + token ||
+      request.headers["content-type"] !== "application/json") {
+    unexpected.push(request.url);
+    respond(response, 401, {});
+    return;
+  }
+
+  const chunks = [];
+  for await (const chunk of request) chunks.push(chunk);
+  const payload = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+  attempts.push(payload);
+
+  if (mode === "unavailable") {
+    respond(response, 503, { recebido: true });
+    return;
+  }
+  if (mode === "wrong-status") {
+    respond(response, 202, { recebido: true });
+    return;
+  }
+  if (mode === "unconfirmed") {
+    respond(response, 200, { recebido: "true" });
+    return;
+  }
+  if (mode === "invalid-json") {
+    response.writeHead(200, { "Content-Type": "text/plain" });
+    response.end("Accepted");
+    return;
+  }
+
+  if (!cards.has(payload.leadId)) cards.set(payload.leadId, payload);
+  if (mode === "delayed") await delay(11000);
+  respond(response, 200, { recebido: true });
 });
-const post = async body => {
-  const response = await fetch(`${site}/api/leads`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-  return { status: response.status, body: await response.json().catch(() => ({})) };
-};
 
-await control("/__reset", {});
-
-if (phase === "pipe-errado") {
-  await check("PIPEFY_PIPE_ID diferente do mapeamento → 502 e nenhuma chamada ao Pipefy", async () => {
-    const r = await post(lead());
-    assert.equal(r.status, 502);
-    const state = await control("/__state");
-    assert.equal(state.tokens + state.creates.length, 0);
+async function startSite(env) {
+  const port = process.env.LEADS_TEST_PORT ?? "3057";
+  serverOutput = "";
+  next = spawn(process.execPath, [fileURLToPath(new URL("../node_modules/next/dist/bin/next", import.meta.url)),
+    "dev", "--hostname", "127.0.0.1", "--port", port], {
+    cwd: fileURLToPath(new URL("..", import.meta.url)),
+    env: { ...process.env, NODE_ENV: "development", ...env },
+    stdio: ["ignore", "pipe", "pipe"],
   });
-} else if (phase === "make") {
-  await check("Make preservado: sem PIPEFY_*, o lead vai para o webhook e só confirma com {ok, leadId}", async () => {
-    const payload = lead();
-    const r = await post(payload);
-    assert.equal(r.status, 200);
-    const state = await control("/__state");
-    assert.equal(state.make.length, 1);
-    assert.equal(state.make[0].leadId, payload.leadId);
-    assert.equal(state.make[0].revenueLabel, "R$ 40 mil a R$ 60 mil/mês");
-    assert.equal(state.creates.length, 0);
-  });
-} else {
-  await check("Validação: sem nome → 400 e nenhum card", async () => {
-    const r = await post(lead({ name: "" }));
-    assert.equal(r.status, 400);
-    assert.equal((await control("/__state")).creates.length, 0);
-  });
-  await check("Validação: WhatsApp com poucos dígitos, e-mail inválido e papel fora da lista → 400", async () => {
-    for (const extra of [{ phone: "(16) 9962" }, { email: "sem-arroba" }, { role: "Diretor" }, { revenue: "1-milhao" }, { consent: false }]) assert.equal((await post(lead(extra))).status, 400, JSON.stringify(extra));
-    assert.equal((await control("/__state")).creates.length, 0);
-  });
-  await check("Spam: honeypot preenchido e envio rápido demais → 400", async () => {
-    assert.equal((await post(lead({ website: "http://spam" }))).status, 400);
-    assert.equal((await post(lead({ elapsedMs: 500 }))).status, 400);
-    assert.equal((await control("/__state")).creates.length, 0);
-  });
-
-  const first = lead();
-  await check("Criação: 200 só depois do card criado, com campos mapeados e comentário completo", async () => {
-    const r = await post(first);
-    assert.equal(r.status, 200);
-    assert.deepEqual(r.body, { ok: true });
-    const state = await control("/__state");
-    assert.equal(state.creates.length, 1);
-    const q = state.creates[0].query;
-    for (const piece of [
-      "pipe_id: 303033937",
-      'field_id: "qual_o_seu_papel_na_oficina_1", field_value: "Sou proprietário (a)"',
-      'field_id: "copy_of_qual_o_seu_papel_na_oficina_1", field_value: "R$40 mil a R$60 mil/mês"',
-      'field_id: "nome", field_value: "Cliente Teste E2E"',
-      'field_id: "email_1", field_value: "e2e@oficina.test"',
-      'field_id: "telefone", field_value: "+5516996227258"',
-      'field_id: "nome_da_oficina", field_value: "Oficina E2E"',
-      `field_id: "id_do_envio_site", field_value: "${first.leadId}"`,
-      'field_id: "origem_do_lead_utms", field_value: "utm_source: google\\nutm_medium: cpc\\nutm_campaign: teste\\nPágina: http://localhost:3005/?utm_source=google"',
-      'title: "Oficina E2E · Cliente Teste E2E"',
-    ]) assert.ok(q.includes(piece), `faltou ${piece}`);
-    assert.ok(!q.includes("id_do_envio_leadid"), "não usa o campo de ID automático");
-    assert.equal(state.comments.length, 1);
-    for (const piece of [first.leadId, "Solicitação de contato"]) assert.ok(state.comments[0].includes(piece), `comentário sem ${piece}`);
-    for (const personal of ["Cliente Teste", "e2e@oficina.test", "99622", "Oficina E2E"]) assert.ok(!state.comments[0].includes(personal), `comentário repete ${personal}`);
-  });
-  await check("Todos os 13 valores de papel e faturamento são aceitos e traduzidos", async () => {
-    const before = (await control("/__state")).creates.length;
-    const pairs = [["Proprietário", "ate-20k"], ["Sócio", "20k-40k"], ["Gerente", "60k-100k"], ["Responsável comercial", "100k-150k"], ["Outro", "150k-200k"], ["Gerente", "acima-200k"], ["Outro", "nao-informado"]];
-    for (const [role, revenue] of pairs) assert.equal((await post(lead({ role, revenue }))).status, 200, `${role} / ${revenue}`);
-    const queries = (await control("/__state")).creates.slice(before).map(card => card.query).join("\n");
-    // "R$40 mil a R$60 mil/mês" já foi conferido no teste de criação acima (faixa 40k-60k).
-    for (const option of ["Sou proprietário (a)", "Sou sócio (a)", "Sou gerente", "Sou responsável pelo comercial", "Outro", "Até R$20 mil/mês", "R$20 mil a R$40 mil/mês", "R$60 mil a R$100 mil/mês", "R$100 mil a R$150 mil/mês", "R$150 mil a R$200 mil/mês", "Acima de R$200 mil/mês", "Prefiro não informar"]) assert.ok(queries.includes(`"${option}"`), `faltou ${option}`);
-  });
-  await check("Duplicidade: reenvio com o mesmo leadId → 200 duplicate, sem card novo", async () => {
-    const r = await post(first);
-    assert.equal(r.status, 200);
-    assert.equal(r.body.duplicate, true);
-    assert.equal((await control("/__state")).creates.length, 8);
-  });
-  await check("Envios simultâneos com o mesmo leadId criam um só card", async () => {
-    const same = lead();
-    const rs = await Promise.all([post(same), post(same), post(same)]);
-    assert.ok(rs.some(r => r.status === 200));
-    assert.ok(rs.every(r => r.status === 200 || r.status === 409));
-    assert.equal((await control("/__state")).creates.length, 9);
-  });
-  await check("Pipefy indisponível (503 em todas as tentativas) → 502, nunca sucesso", async () => {
-    await control("/__mode", { create: "503" });
-    const before = (await control("/__state")).creates.length;
-    const r = await post(lead());
-    assert.equal(r.status, 502);
-    assert.ok(!r.body.ok);
-    assert.equal((await control("/__state")).creates.length - before, 3); // 1 tentativa + 2 novas
-  });
-  await check("Pipefy recusa os dados (INVALID_INPUT) → 502, sem repetir", async () => {
-    await control("/__mode", { create: "invalid" });
-    const before = (await control("/__state")).creates.length;
-    const r = await post(lead());
-    assert.equal(r.status, 502);
-    assert.equal((await control("/__state")).creates.length - before, 1);
-  });
-  await check("Pipefy lento (tempo esgotado): confere o leadId no Pipefy, não cria de novo e responde 502", async () => {
-    await control("/__mode", { create: "slow" });
-    const before = await control("/__state");
-    const r = await post(lead());
-    assert.equal(r.status, 502);
-    const after = await control("/__state");
-    assert.equal(after.creates.length - before.creates.length, 1);
-    assert.ok(after.finds - before.finds >= 2, "busca antes de criar e depois da falha duvidosa");
-  });
-  await check("Duplicidade persistente: card que já existe no Pipefy (servidor sem memória dele) não é recriado", async () => {
-    await control("/__mode", { create: "ok" });
-    const existing = lead();
-    // Simula um card criado antes de um reinício: o simulador já tem o leadId no campo id_do_envio_site.
-    await control("/__seed", { query: `field_id: "id_do_envio_site", field_value: "${existing.leadId}"` });
-    const before = (await control("/__state")).creates.length;
-    const r = await post(existing);
-    assert.equal(r.status, 200);
-    assert.equal(r.body.duplicate, true);
-    assert.equal((await control("/__state")).creates.length, before);
-  });
-  await check("Pipefy volta: o mesmo leadId que falhou é aceito no reenvio", async () => {
-    await control("/__mode", { create: "503" });
-    const retry = lead();
-    assert.equal((await post(retry)).status, 502);
-    await control("/__mode", { create: "ok" });
-    const r = await post(retry);
-    assert.equal(r.status, 200);
-    assert.deepEqual(r.body, { ok: true });
-  });
-  await check("Nenhuma chamada GraphQL saiu sem token válido", async () => {
-    assert.equal((await control("/__state")).badAuth, 0);
-  });
+  for (const stream of [next.stdout, next.stderr]) {
+    stream.setEncoding("utf8").on("data", (chunk) => { serverOutput += chunk; });
+  }
+  const deadline = Date.now() + 90000;
+  while (!serverOutput.includes("Ready in")) {
+    if (next.exitCode !== null || Date.now() > deadline) {
+      assert.fail("O Next não iniciou.\n" + serverOutput);
+    }
+    await delay(100);
+  }
+  return "http://127.0.0.1:" + port;
 }
 
-const failed = results.filter(([status]) => status === "FAIL").length;
-console.log(`\nTOTAL: ${results.length - failed}/${results.length} PASS`);
-process.exit(failed ? 1 : 0);
+async function stopSite() {
+  if (!next || next.exitCode !== null || next.signalCode !== null) return;
+  const exit = once(next, "exit");
+  next.kill();
+  await exit;
+}
+
+const lead = (overrides = {}) => ({
+  leadId: randomUUID(),
+  role: "Proprietário",
+  revenue: "40k-60k",
+  name: " Cliente E2E ",
+  email: "e2e@example.invalid",
+  phone: "(11) 90000-0000",
+  company: " Oficina E2E ",
+  consent: true,
+  attribution: {
+    utm_source: "google", utm_medium: "cpc", utm_campaign: "teste", utm_content: "modal", utm_term: "oficina",
+  },
+  landingPage: "https://giraffeassessoria.com.br/?utm_source=google",
+  website: "",
+  elapsedMs: 9000,
+  ...overrides,
+});
+
+async function post(payload) {
+  const response = await fetch(site + "/api/leads", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+    signal: AbortSignal.timeout(90000),
+  });
+  return { status: response.status, body: await response.json() };
+}
+
+let env;
+
+before(async () => {
+  mock.listen(0, "127.0.0.1");
+  await once(mock, "listening");
+  const base = "http://127.0.0.1:" + mock.address().port;
+  env = {
+    GIRAFFE_CRM_WEBHOOK_URL: base + "/webhooks/in/teste",
+    GIRAFFE_CRM_WEBHOOK_TOKEN: token,
+    PIPEFY_CLIENT_ID: "legado-configurado",
+    PIPEFY_CLIENT_SECRET: "segredo-legado",
+    PIPEFY_PIPE_ID: "303033937",
+    PIPEFY_TOKEN_URL: base + "/legacy/oauth/token",
+    PIPEFY_API_URL: base + "/legacy/graphql",
+    LEAD_WEBHOOK_URL: base + "/legacy/make",
+  };
+  site = await startSite(env);
+});
+
+after(async () => {
+  try {
+    await stopSite();
+  } finally {
+    mock.closeAllConnections();
+    mock.close();
+  }
+});
+
+test("validação e antispam recusam dados antes de chamar o CRM", async () => {
+  for (const overrides of [
+    { leadId: "invalido" }, { name: "" }, { company: "" }, { email: "sem-arroba" },
+    { phone: "(11) 9000" }, { role: "Diretor" }, { revenue: "1-milhao" },
+    { consent: false }, { website: "spam" }, { elapsedMs: 500 },
+  ]) {
+    assert.equal((await post(lead(overrides))).status, 400);
+  }
+  assert.equal(attempts.length, 0);
+});
+
+test("envia as 16 chaves com Bearer, rótulos, telefone +55 e data em UTC", async () => {
+  const payload = lead();
+  assert.deepEqual(await post(payload), { status: 200, body: { ok: true } });
+  const record = cards.get(payload.leadId);
+  assert.ok(record);
+  const { submittedAt, ...fields } = record;
+  assert.equal(new Date(submittedAt).toISOString(), submittedAt);
+  assert.deepEqual(fields, {
+    name: "Cliente E2E",
+    email: "e2e@example.invalid",
+    phone: "+5511900000000",
+    company: "Oficina E2E",
+    roleLabel: "Sou proprietário(a)",
+    revenueLabel: "R$ 40 mil a R$ 60 mil/mês",
+    landingPage: payload.landingPage,
+    utmSource: "google",
+    utmMedium: "cpc",
+    utmCampaign: "teste",
+    utmContent: "modal",
+    utmTerm: "oficina",
+    leadId: payload.leadId,
+    consent: true,
+    source: "Site Giraffe Assessoria — Diagnóstico",
+  });
+});
+
+test("preserva as demais opções do formulário e permite UTMs vazias", async () => {
+  const examples = [
+    ["Sócio", "ate-20k", "Sou sócio(a)", "Até R$ 20 mil/mês"],
+    ["Gerente", "20k-40k", "Sou gerente", "R$ 20 mil a R$ 40 mil/mês"],
+    ["Responsável comercial", "60k-100k", "Sou responsável pelo comercial", "R$ 60 mil a R$ 100 mil/mês"],
+    ["Outro", "100k-150k", "Outro", "R$ 100 mil a R$ 150 mil/mês"],
+    ["Outro", "150k-200k", "Outro", "R$ 150 mil a R$ 200 mil/mês"],
+    ["Outro", "acima-200k", "Outro", "Acima de R$ 200 mil/mês"],
+    ["Outro", "nao-informado", "Outro", "Prefiro não informar"],
+  ];
+  for (const [role, revenue, roleLabel, revenueLabel] of examples) {
+    const payload = lead({ role, revenue, attribution: {} });
+    assert.equal((await post(payload)).status, 200);
+    const record = cards.get(payload.leadId);
+    assert.equal(record.roleLabel, roleLabel);
+    assert.equal(record.revenueLabel, revenueLabel);
+    assert.ok(["utmSource", "utmMedium", "utmCampaign", "utmContent", "utmTerm"].every((key) => record[key] === ""));
+  }
+});
+
+test("recusa resposta sem confirmação estrita e permite a nova tentativa com o mesmo ID", async () => {
+  const payload = lead();
+  try {
+    for (const simulation of ["unavailable", "wrong-status", "unconfirmed", "invalid-json"]) {
+      mode = simulation;
+      const result = await post(payload);
+      assert.equal(result.status, 502);
+      assert.equal(result.body.ok, undefined);
+    }
+  } finally {
+    mode = "accepted";
+  }
+  assert.equal(cards.has(payload.leadId), false);
+  assert.equal((await post(payload)).status, 200);
+  assert.equal(attempts.filter((attempt) => attempt.leadId === payload.leadId).length, 5);
+});
+
+test("timeout após gravação não confirma o site e a reentrega chega ao CRM com o mesmo leadId", async () => {
+  const payload = lead();
+  const before = cards.size;
+  try {
+    mode = "delayed";
+    const first = await post(payload);
+    assert.equal(first.status, 502);
+    assert.equal(first.body.ok, undefined);
+  } finally {
+    mode = "accepted";
+  }
+  assert.equal(cards.size, before + 1);
+  assert.equal((await post(payload)).status, 200);
+  assert.equal(cards.size, before + 1);
+  assert.equal(attempts.filter((attempt) => attempt.leadId === payload.leadId).length, 2);
+});
+
+test("sem credenciais do CRM, a rota devolve 503 e ignora configurações legadas", async () => {
+  await stopSite();
+  site = await startSite({ ...env, GIRAFFE_CRM_WEBHOOK_TOKEN: "" });
+  const before = attempts.length;
+  const result = await post(lead());
+  assert.equal(result.status, 503);
+  assert.equal(result.body.ok, undefined);
+  assert.equal(attempts.length, before);
+  assert.deepEqual(unexpected, []);
+});

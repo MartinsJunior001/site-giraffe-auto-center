@@ -59,7 +59,7 @@ export function DiagnosisForm() {
   const stepRef = useRef<HTMLDivElement>(null);
   const stepChanged = useRef(false);
   const openedAt = useRef(0);
-  // Identificador deste envio: o mesmo em novas tentativas, para o servidor e a planilha não duplicarem o lead.
+  // Identificador deste envio: o mesmo em novas tentativas, para o CRM deduplicar a entrega.
   const leadId = useRef("");
   const previousOverflow = useRef("");
   const [lead, setLead] = useState<Lead>(initial);
@@ -133,7 +133,7 @@ export function DiagnosisForm() {
     try {
       const response = await fetch("/api/leads", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...lead, leadId: leadId.current, consent: true, attribution, landingPage: window.location.href, website: honeypot.current?.value ?? "", elapsedMs: Date.now() - openedAt.current }) });
       const data = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(data.message || "Não foi possível enviar agora. Tente novamente em instantes.");
+      if (response.status !== 200 || data?.ok !== true) throw new Error(data?.message || "Não foi possível enviar agora. Tente novamente em instantes.");
       trackEvent("lead_submit_success");
       router.push(thankYouPath);
     } catch (error) {
