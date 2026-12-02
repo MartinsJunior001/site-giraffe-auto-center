@@ -14,6 +14,19 @@ const submissionsEnabled = process.env.NODE_ENV !== "production" || privacyPolic
 const whatsappLink = whatsappUrl();
 
 type Lead = { role: string; revenue: string; name: string; email: string; phone: string; company: string };
+type LeadAttempt = {
+  form: string;
+  payload: Lead & {
+    leadId: string;
+    submittedAt: string;
+    consent: true;
+    attribution: Record<string, string>;
+    landingPage: string;
+    website: string;
+    elapsedMs: number;
+  };
+  uncertain: boolean;
+};
 const initial: Lead = { role: "", revenue: "", name: "", email: "", phone: "", company: "" };
 const TOTAL_STEPS = 4;
 
@@ -59,13 +72,14 @@ export function DiagnosisForm() {
   const stepRef = useRef<HTMLDivElement>(null);
   const stepChanged = useRef(false);
   const openedAt = useRef(0);
-  // Identificador deste envio: o mesmo em novas tentativas, para o CRM deduplicar a entrega.
-  const leadId = useRef("");
+  const attempt = useRef<LeadAttempt | null>(null);
+  const sending = useRef(false);
   const previousOverflow = useRef("");
   const [lead, setLead] = useState<Lead>(initial);
   const [step, setStep] = useState(1);
-  const [status, setStatus] = useState<"idle" | "loading" | "error" | "unavailable">("idle");
+  const [status, setStatus] = useState<"idle" | "loading" | "error" | "uncertain" | "unavailable">("idle");
   const [message, setMessage] = useState("");
+  const attemptLocked = status === "loading" || status === "uncertain";
 
   useEffect(() => () => {
     if (dialogRef.current?.open) document.body.style.overflow = previousOverflow.current;
@@ -125,21 +139,58 @@ export function DiagnosisForm() {
     event.preventDefault();
     if (!submissionsEnabled) { setStatus("unavailable"); trackEvent("lead_submit_unavailable"); return; }
     if (step === 3) { goTo(4); return; }
+    if (sending.current || status === "loading") return;
+
+    const form = JSON.stringify(lead);
+    let current = attempt.current;
+    if (!current || (!current.uncertain && current.form !== form)) {
+      const now = Date.now();
+      const params = new URLSearchParams(window.location.search);
+      const attribution = Object.fromEntries(["utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content"].map(key => [key, params.get(key) ?? ""]));
+      current = {
+        form,
+        uncertain: false,
+        payload: {
+          ...lead,
+          leadId: crypto.randomUUID(),
+          submittedAt: new Date(now).toISOString(),
+          consent: true,
+          attribution,
+          landingPage: window.location.href,
+          website: honeypot.current?.value ?? "",
+          elapsedMs: now - openedAt.current,
+        },
+      };
+      attempt.current = current;
+    } else if (!current.uncertain) {
+      current.payload.elapsedMs = Date.now() - openedAt.current;
+      current.payload.website = honeypot.current?.value ?? "";
+    }
+
+    sending.current = true;
     setStatus("loading");
     setMessage("");
-    const params = new URLSearchParams(window.location.search);
-    if (!leadId.current) leadId.current = crypto.randomUUID();
-    const attribution = Object.fromEntries(["utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content"].map(key => [key, params.get(key) ?? ""]));
+    let notSent = false;
+    const fallback = "Não foi possível enviar agora. Tente novamente em instantes.";
     try {
-      const response = await fetch("/api/leads", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...lead, leadId: leadId.current, consent: true, attribution, landingPage: window.location.href, website: honeypot.current?.value ?? "", elapsedMs: Date.now() - openedAt.current }) });
+      const response = await fetch("/api/leads", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(current.payload) });
       const data = await response.json().catch(() => ({}));
-      if (response.status !== 200 || data?.ok !== true) throw new Error(data?.message || "Não foi possível enviar agora. Tente novamente em instantes.");
+      if (response.status !== 200 || data?.ok !== true) {
+        notSent = data?.notSent === true && [400, 413, 503].includes(response.status);
+        throw new Error(typeof data?.message === "string" ? data.message : fallback);
+      }
       trackEvent("lead_submit_success");
       router.push(thankYouPath);
     } catch (error) {
-      setStatus("error");
+      // Uma recusa posterior não descarta a possibilidade de uma tentativa anterior ter sido aceita.
+      current.uncertain ||= !notSent;
+      setStatus(current.uncertain ? "uncertain" : "error");
       trackEvent("lead_submit_error");
-      setMessage(error instanceof Error ? error.message : "Não foi possível enviar agora. Tente novamente em instantes.");
+      setMessage(current.uncertain
+        ? "Ainda não foi possível confirmar o recebimento. Para evitar duplicidade, tente novamente com os mesmos dados."
+        : error instanceof Error ? error.message : fallback);
+    } finally {
+      sending.current = false;
     }
   }
 
@@ -178,11 +229,11 @@ export function DiagnosisForm() {
             </> : null}
             {step === 4 ? <>
               <h3 tabIndex={-1}>Para finalizar, qual é o nome da sua oficina?</h3><p className="lead-hint">Pronto! Agora nossa equipe poderá conhecer melhor sua empresa.</p>
-              <label className="lead-field">Nome da oficina<input value={lead.company} onChange={e => update("company", e.target.value)} required maxLength={120} autoComplete="organization" placeholder="Nome da sua oficina" /></label>
-              <div className="lead-actions"><button className="lead-back" type="button" onClick={() => goTo(3)} disabled={status === "loading"}><UiIcon name="left" /> Voltar</button><button className="button button-orange lead-submit" type="submit" disabled={status === "loading"}>{status === "loading" ? "Enviando…" : "Solicitar contato da Giraffe"} <UiIcon name="up-right" /></button></div>
+              <label className="lead-field">Nome da oficina<input value={lead.company} readOnly={attemptLocked} onChange={e => update("company", e.target.value)} required maxLength={120} autoComplete="organization" placeholder="Nome da sua oficina" /></label>
+              <div className="lead-actions"><button className="lead-back" type="button" onClick={() => goTo(3)} disabled={attemptLocked}><UiIcon name="left" /> Voltar</button><button className="button button-orange lead-submit" type="submit" disabled={status === "loading"}>{status === "loading" ? "Enviando…" : "Solicitar contato da Giraffe"} <UiIcon name="up-right" /></button></div>
             </> : null}
           </div>
-          {status === "error" ? <p className="lead-error" role="alert">{message}</p> : null}
+          {status === "error" || status === "uncertain" ? <p className="lead-error" role="alert">{message}</p> : null}
           {status === "unavailable" ? <p className="lead-error" role="alert">
             O envio pelo formulário está temporariamente indisponível e seus dados não foram enviados.
             {whatsappLink ? <> Enquanto isso, fale com a equipe da Giraffe pelo <a href={whatsappLink} target="_blank" rel="noopener noreferrer">WhatsApp</a>.</> : null}

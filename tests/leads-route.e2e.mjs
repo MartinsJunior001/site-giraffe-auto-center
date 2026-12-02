@@ -90,6 +90,7 @@ async function stopSite() {
 
 const lead = (overrides = {}) => ({
   leadId: randomUUID(),
+  submittedAt: "2026-12-01T18:30:00.000Z",
   role: "Proprietário",
   revenue: "40k-60k",
   name: " Cliente E2E ",
@@ -146,11 +147,13 @@ after(async () => {
 
 test("validação e antispam recusam dados antes de chamar o CRM", async () => {
   for (const overrides of [
-    { leadId: "invalido" }, { name: "" }, { company: "" }, { email: "sem-arroba" },
+    { leadId: "invalido" }, { submittedAt: "2026-02-31T18:30:00.000Z" }, { name: "" }, { company: "" }, { email: "sem-arroba" },
     { phone: "(11) 9000" }, { role: "Diretor" }, { revenue: "1-milhao" },
     { consent: false }, { website: "spam" }, { elapsedMs: 500 },
   ]) {
-    assert.equal((await post(lead(overrides))).status, 400);
+    const result = await post(lead(overrides));
+    assert.equal(result.status, 400);
+    assert.equal(result.body.notSent, true);
   }
   assert.equal(attempts.length, 0);
 });
@@ -161,7 +164,7 @@ test("envia as 16 chaves com Bearer, rótulos, telefone +55 e data em UTC", asyn
   const record = cards.get(payload.leadId);
   assert.ok(record);
   const { submittedAt, ...fields } = record;
-  assert.equal(new Date(submittedAt).toISOString(), submittedAt);
+  assert.equal(submittedAt, payload.submittedAt);
   assert.deepEqual(fields, {
     name: "Cliente E2E",
     email: "e2e@example.invalid",
@@ -209,6 +212,7 @@ test("recusa resposta sem confirmação estrita e permite a nova tentativa com o
       const result = await post(payload);
       assert.equal(result.status, 502);
       assert.equal(result.body.ok, undefined);
+      assert.equal(result.body.notSent, undefined);
     }
   } finally {
     mode = "accepted";
@@ -232,7 +236,9 @@ test("timeout após gravação não confirma o site e a reentrega chega ao CRM c
   assert.equal(cards.size, before + 1);
   assert.equal((await post(payload)).status, 200);
   assert.equal(cards.size, before + 1);
-  assert.equal(attempts.filter((attempt) => attempt.leadId === payload.leadId).length, 2);
+  const replays = attempts.filter((attempt) => attempt.leadId === payload.leadId);
+  assert.equal(replays.length, 2);
+  assert.deepEqual(replays[0], replays[1]);
 });
 
 test("sem credenciais do CRM, a rota devolve 503 e ignora configurações legadas", async () => {
@@ -242,6 +248,7 @@ test("sem credenciais do CRM, a rota devolve 503 e ignora configurações legada
   const result = await post(lead());
   assert.equal(result.status, 503);
   assert.equal(result.body.ok, undefined);
+  assert.equal(result.body.notSent, true);
   assert.equal(attempts.length, before);
   assert.deepEqual(unexpected, []);
 });

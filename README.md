@@ -42,4 +42,4 @@ O Dockerfile produz um servidor standalone na porta 3000. O aplicativo de produ�
 - Variáveis de build (públicas, entram no código enviado ao navegador): `NEXT_PUBLIC_SITE_URL=https://giraffeassessoria.com.br` e `NEXT_PUBLIC_INDEXABLE=true`.
 - Variáveis de execução (secretas, só no servidor; não marque como variável de build): `GIRAFFE_CRM_WEBHOOK_URL` e `GIRAFFE_CRM_WEBHOOK_TOKEN`.
 
-A política de privacidade fica em `/politica-de-privacidade` e é preenchida em `src/content/privacy.ts`. Enquanto houver campo obrigatório vazio, a página mostra os trechos "a confirmar" e o formulário não aceita envios em produção. Antes de publicar, confira as duas variáveis de execução. Depois do deploy, valide o recebimento no CRM com dados fictícios.
+Veja o [procedimento de recuperação de entregas](docs/OPERACAO-LEADS.md). A política de privacidade fica em `/politica-de-privacidade` e é preenchida em `src/content/privacy.ts`. Enquanto houver campo obrigatório vazio, a página mostra os trechos "a confirmar" e o formulário não aceita envios em produção. Antes de publicar, confira as duas variáveis de execução. Depois do deploy, valide o recebimento no CRM com dados fictícios.

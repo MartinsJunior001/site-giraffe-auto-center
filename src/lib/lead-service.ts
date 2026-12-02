@@ -4,6 +4,7 @@ import { revenueOptions, roleOptions } from "@/content/diagnosis";
 
 export type LeadPayload = {
   leadId: string;
+  submittedAt?: string;
   role: string; revenue: string;
   name: string; email: string; phone: string; company: string;
   consent: boolean; attribution: Record<string, string>; landingPage: string;
@@ -24,6 +25,11 @@ export function validateLead(value: unknown): value is LeadPayload {
   if (!value || typeof value !== "object") return false;
   const lead = value as Record<string, unknown>;
   if (typeof lead.leadId !== "string" || !UUID.test(lead.leadId)) return false;
+  if (lead.submittedAt !== undefined) {
+    if (typeof lead.submittedAt !== "string" || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(lead.submittedAt)) return false;
+    const timestamp = Date.parse(lead.submittedAt);
+    if (!Number.isFinite(timestamp) || new Date(timestamp).toISOString() !== lead.submittedAt) return false;
+  }
   const fields: Record<string, number> = { role: 40, revenue: 20, name: 100, email: 160, phone: 20, company: 120 };
   if (!Object.entries(fields).every(([key, max]) => typeof lead[key] === "string" && (lead[key] as string).trim().length > 0 && (lead[key] as string).length <= max)) return false;
   if (!roles.has(lead.role as string) || !revenues.has(lead.revenue as string)) return false;
@@ -70,7 +76,7 @@ export async function sendLead(lead: LeadPayload): Promise<SendResult> {
     utmTerm: utm(lead.attribution, "utm_term"),
     leadId: lead.leadId,
     consent: lead.consent,
-    submittedAt: new Date().toISOString(),
+    submittedAt: lead.submittedAt ?? new Date().toISOString(),
     source: SOURCE,
   };
 
