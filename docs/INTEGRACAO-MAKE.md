@@ -1,4 +1,6 @@
-# Integração do formulário com Make e Google Sheets
+# Integração anterior do formulário com Make e Google Sheets
+
+Referência histórica. O diagnóstico usa o [Giraffe CRM](IMPLEMENTATION.md) como destino.
 
 **Situação (14/11/2026):** o site está pronto e foi testado localmente com um simulador do Make. A conexão real (cenário no Make e planilha) ainda não foi criada, então a integração **não está aprovada**: só conta depois de um envio real aparecer na planilha.
 
