@@ -106,6 +106,8 @@ AC, AL, AP, AM, BA, CE, DF, ES, GO, MA, MT, MS, MG, PA, PB, PR, PE, PI, RJ, RN, 
 
 ## Entrega, confirmação e compatibilidade
 
+As regras abaixo descrevem o envio atual. A [proposta de armazenamento no servidor do site](./PERSISTENCIA-LEADS.md) ainda não altera a confirmação do formulário.
+
 O navegador envia à rota do site `/api/leads`. O servidor valida os dados e encaminha o JSON ao webhook configurado, com `Content-Type: application/json` e autenticação Bearer. O token permanece no servidor. O sucesso exige HTTP 200 e corpo JSON com `{"recebido":true}`. Após confirmação, o navegador registra o evento de sucesso e abre `/obrigado`. Em falha de resultado incerto, preserva respostas, identificador e horário para a nova tentativa.
 
 Envios históricos de 16 chaves continuam aceitos com os rótulos originais de faturamento. No painel de integrações, use as chaves do JSON e seus valores textuais para configurar o mapeamento futuro. O processamento de reentregas deve considerar `leadId` como chave de deduplicação.

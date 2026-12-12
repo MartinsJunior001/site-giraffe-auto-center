@@ -10,7 +10,7 @@ cp .env.example .env.local
 npm run dev
 ```
 
-Abra http://localhost:3000. No Windows PowerShell, use `Copy-Item .env.example .env.local`. A página pode ser visualizada sem variáveis configuradas; o formulário de diagnóstico (modal de 4 etapas) informará que o envio está indisponível. Com envio bem-sucedido, a pessoa é levada a `/obrigado`.
+Abra http://localhost:3000. No Windows PowerShell, use `Copy-Item .env.example .env.local`. A página pode ser visualizada sem variáveis configuradas. Nesse caso, o formulário de diagnóstico de cinco etapas informará que o envio está indisponível. Com envio bem-sucedido, a pessoa é levada a `/obrigado`.
 
 ## Configuração
 
@@ -18,7 +18,9 @@ Abra http://localhost:3000. No Windows PowerShell, use `Copy-Item .env.example .
 - `NEXT_PUBLIC_INDEXABLE`: mantenha `false` até aprovação para publicação.
 - `GIRAFFE_CRM_WEBHOOK_URL` e `GIRAFFE_CRM_WEBHOOK_TOKEN`: endpoint HTTPS do Webhook Recebido do Giraffe CRM e seu token Bearer. Ambos ficam no servidor, em execução.
 
-O envio não grava dados localmente. Sem webhook ou com a política de privacidade incompleta, `/api/leads` responde 503. Não coloque tokens em variáveis `NEXT_PUBLIC_*`. O formulário preserva UTMs e URL de origem no payload.
+O site ainda não mantém uma cópia dos cadastros no servidor. Sem webhook ou com a política de privacidade incompleta, `/api/leads` responde 503. Não coloque tokens em variáveis `NEXT_PUBLIC_*`. O formulário preserva UTMs e URL de origem no payload.
+
+Veja os [campos e regras de envio do formulário](docs/QUALIFICACAO-LOCAL.md). A [proposta de armazenamento dos cadastros por R$ 0 adicionais](docs/PERSISTENCIA-LEADS.md) está em avaliação. Hoje, interromper o webhook pode impedir a conclusão do cadastro.
 
 Se houver uma camada `window.dataLayer` configurada, o formulário publica eventos de etapa, sucesso e erro sem dados pessoais. Nenhuma ferramenta de analytics é carregada por padrão.
 
