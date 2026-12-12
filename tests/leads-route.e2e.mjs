@@ -204,6 +204,32 @@ test("preserva as demais opções do formulário e permite UTMs vazias", async (
   }
 });
 
+test("amplia o contrato com quatro campos e valida as respostas antes do webhook", async () => {
+  const qualification = {
+    role: "Responsável pelo marketing", revenue: "20k-50k",
+    challenge: "Atrair mais clientes para a loja", investment: "Menos de R$ 1.500",
+    city: " São Paulo ", uf: "SP",
+  };
+  const before = attempts.length;
+  for (const invalid of [{ uf: "XX" }, { city: " " }, { investment: "" }, { challenge: false }, { revenue: "40k-60k" }]) {
+    assert.equal((await post(lead({ ...qualification, ...invalid }))).status, 400);
+  }
+  assert.equal(attempts.length, before);
+  const payload = lead(qualification);
+  assert.equal((await post(payload)).status, 200);
+  const record = cards.get(payload.leadId);
+  assert.equal(Object.keys(record).length, 20);
+  assert.equal(record.roleLabel, "Sou responsável pelo marketing");
+  assert.equal(record.revenueLabel, "Acima de R$ 20 mil até R$ 50 mil");
+  assert.equal(record.challenge, qualification.challenge);
+  assert.equal(record.investment, qualification.investment);
+  assert.equal(record.city, "São Paulo");
+  assert.equal(record.uf, "SP");
+  assert.equal(record.leadId, payload.leadId);
+  assert.equal(record.submittedAt, payload.submittedAt);
+  assert.equal(record.utmCampaign, "teste");
+});
+
 test("recusa resposta sem confirmação estrita e permite a nova tentativa com o mesmo ID", async () => {
   const payload = lead();
   try {

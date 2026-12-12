@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { UiIcon } from "@/components/icons/UiIcon";
-import { revenueOptions, roleOptions, thankYouPath, whatsappUrl } from "@/content/diagnosis";
+import { challengeOptions, investmentOptions, states, revenueOptions, roleOptions, thankYouPath, whatsappUrl } from "@/content/diagnosis";
 import { privacyPolicyComplete, privacyPolicyPath } from "@/content/privacy";
 import { trackEvent } from "@/lib/analytics";
 
@@ -13,7 +13,7 @@ import { trackEvent } from "@/lib/analytics";
 const submissionsEnabled = process.env.NODE_ENV !== "production" || privacyPolicyComplete;
 const whatsappLink = whatsappUrl();
 
-type Lead = { role: string; revenue: string; name: string; email: string; phone: string; company: string };
+type Lead = { challenge: string; investment: string; city: string; uf: string; role: string; revenue: string; name: string; email: string; phone: string; company: string };
 type LeadAttempt = {
   form: string;
   payload: Lead & {
@@ -27,8 +27,8 @@ type LeadAttempt = {
   };
   uncertain: boolean;
 };
-const initial: Lead = { role: "", revenue: "", name: "", email: "", phone: "", company: "" };
-const TOTAL_STEPS = 4;
+const initial: Lead = { challenge: "", investment: "", city: "", uf: "", role: "", revenue: "", name: "", email: "", phone: "", company: "" };
+const TOTAL_STEPS = 5;
 
 function formatPhone(value: string) {
   const digits = value.replace(/\D/g, "").slice(0, 11);
@@ -130,7 +130,7 @@ export function DiagnosisForm() {
     dialogRef.current?.close();
   }
 
-  function pick(field: "role" | "revenue", value: string) {
+  function pick(field: "role" | "revenue" | "challenge" | "investment", value: string) {
     update(field, value);
     goTo(step + 1);
   }
@@ -138,7 +138,7 @@ export function DiagnosisForm() {
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!submissionsEnabled) { setStatus("unavailable"); trackEvent("lead_submit_unavailable"); return; }
-    if (step === 3) { goTo(4); return; }
+    if (step !== TOTAL_STEPS) return;
     if (sending.current || status === "loading") return;
 
     const form = JSON.stringify(lead);
@@ -171,6 +171,7 @@ export function DiagnosisForm() {
     setStatus("loading");
     setMessage("");
     let notSent = false;
+    let confirmed = false;
     const fallback = "Não foi possível enviar agora. Tente novamente em instantes.";
     try {
       const response = await fetch("/api/leads", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(current.payload) });
@@ -179,6 +180,7 @@ export function DiagnosisForm() {
         notSent = data?.notSent === true && [400, 413, 503].includes(response.status);
         throw new Error(typeof data?.message === "string" ? data.message : fallback);
       }
+      confirmed = true;
       trackEvent("lead_submit_success");
       router.push(thankYouPath);
     } catch (error) {
@@ -190,7 +192,7 @@ export function DiagnosisForm() {
         ? "Ainda não foi possível confirmar o recebimento. Para evitar duplicidade, tente novamente com os mesmos dados."
         : error instanceof Error ? error.message : fallback);
     } finally {
-      sending.current = false;
+      if (!confirmed) sending.current = false;
     }
   }
 
@@ -202,35 +204,47 @@ export function DiagnosisForm() {
         <button className="lead-close" type="button" onClick={close} aria-label="Fechar formulário"><UiIcon name="close" /></button>
         <p className="lead-label"><span className="label-line" aria-hidden="true"></span>DIAGNÓSTICO GIRAFFE</p>
         <h2 id="lead-title">Sua oficina pode <span>atrair mais clientes</span>. Vamos conversar?</h2>
-        <p className="lead-subtitle">Responda 4 etapas rápidas para nossa equipe conhecer sua oficina e entender como podemos ajudar.</p>
+        <p className="lead-subtitle">Responda 5 etapas rápidas para nossa equipe conhecer sua oficina e entender como podemos ajudar.</p>
         <Stepper step={step} />
         <form onSubmit={submit}>
           <div className="trap" aria-hidden="true"><label htmlFor="lead-website">Não preencha este campo</label><input ref={honeypot} id="lead-website" name="website" tabIndex={-1} autoComplete="off" /></div>
           <div className="lead-step" ref={stepRef}>
             {step === 1 ? <>
-              <h3 id="role-title" tabIndex={-1}>Qual é o seu papel na oficina?</h3>
+              <h3 id="role-title" tabIndex={-1}>Qual é o seu papel na empresa?</h3>
               <p className="lead-hint">Queremos conhecer melhor você e sua empresa.</p>
               <ChoiceList name="role" options={roleOptions} value={lead.role} onPick={value => pick("role", value)} />
             </> : null}
             {step === 2 ? <>
-              <h3 id="revenue-title" tabIndex={-1}>Quanto sua oficina fatura por mês, em média?</h3><p className="lead-hint">Isso nos ajuda a entender o tamanho do seu negócio.</p>
+              <h3 id="revenue-title" tabIndex={-1}>Quanto sua empresa fatura por mês, em média?</h3><p className="lead-hint">Isso nos ajuda a entender o tamanho do seu negócio.</p>
               <ChoiceList name="revenue" options={revenueOptions} value={lead.revenue} onPick={value => pick("revenue", value)} />
               <div className="lead-actions"><button className="lead-back" type="button" onClick={() => goTo(1)}><UiIcon name="left" /> Voltar</button></div>
             </> : null}
             {step === 3 ? <>
-              <h3 tabIndex={-1}>Como podemos falar com você?</h3>
-              <p className="lead-hint">Falta pouco! Deixe seus dados para nossa equipe entrar em contato.</p>
-              <label className="lead-field">Seu nome<input value={lead.name} onChange={e => update("name", e.target.value)} required maxLength={100} autoComplete="name" placeholder="Seu nome completo" /></label>
-              <label className="lead-field">Seu melhor e-mail<input type="email" value={lead.email} onChange={e => update("email", e.target.value)} required maxLength={160} autoComplete="email" placeholder="voce@suaoficina.com.br" /></label>
-              <label className="lead-field">Seu WhatsApp
-                <span className="lead-phone"><span className="lead-phone-prefix" aria-hidden="true">+55</span><input type="tel" inputMode="tel" value={lead.phone} onChange={e => update("phone", formatPhone(e.target.value))} required pattern="\(\d{2}\) \d{4,5}-\d{4}" title="Informe o número com DDD, por exemplo (11) 99999-9999" maxLength={15} autoComplete="tel-national" placeholder="(11) 99999-9999" /></span>
-              </label>
-              <div className="lead-actions"><button className="lead-back" type="button" onClick={() => goTo(2)}><UiIcon name="left" /> Voltar</button><button className="button button-orange lead-submit" type="submit">Continuar <UiIcon name="right" /></button></div>
+              <h3 id="challenge-title" tabIndex={-1}>Qual é o maior desafio da sua empresa hoje?</h3>
+              <p className="lead-hint">Queremos entender qual é a sua principal prioridade neste momento.</p>
+              <ChoiceList name="challenge" options={challengeOptions} value={lead.challenge} onPick={value => pick("challenge", value)} />
+              <div className="lead-actions"><button className="lead-back" type="button" onClick={() => goTo(2)}><UiIcon name="left" /> Voltar</button></div>
             </> : null}
             {step === 4 ? <>
-              <h3 tabIndex={-1}>Para finalizar, qual é o nome da sua oficina?</h3><p className="lead-hint">Pronto! Agora nossa equipe poderá conhecer melhor sua empresa.</p>
-              <label className="lead-field">Nome da oficina<input value={lead.company} readOnly={attemptLocked} onChange={e => update("company", e.target.value)} required maxLength={120} autoComplete="organization" placeholder="Nome da sua oficina" /></label>
-              <div className="lead-actions"><button className="lead-back" type="button" onClick={() => goTo(3)} disabled={attemptLocked}><UiIcon name="left" /> Voltar</button><button className="button button-orange lead-submit" type="submit" disabled={status === "loading"}>{status === "loading" ? "Enviando…" : "Solicitar contato da Giraffe"} <UiIcon name="up-right" /></button></div>
+              <h3 id="investment-title" tabIndex={-1}>Quanto você pretende investir mensalmente para acelerar o crescimento da sua empresa?</h3>
+              <p className="lead-hint">Considere o investimento total em assessoria de marketing e anúncios nas plataformas digitais.</p>
+              <ChoiceList name="investment" options={investmentOptions} value={lead.investment} onPick={value => pick("investment", value)} />
+              <div className="lead-actions"><button className="lead-back" type="button" onClick={() => goTo(3)}><UiIcon name="left" /> Voltar</button></div>
+            </> : null}
+            {step === 5 ? <>
+              <h3 tabIndex={-1}>Vamos conhecer melhor sua empresa?</h3>
+              <p className="lead-hint">Falta pouco. Preencha seus dados para nossa equipe entrar em contato.</p>
+              <label className="lead-field">Nome completo<input value={lead.name} readOnly={attemptLocked} onChange={e => update("name", e.target.value)} required pattern=".*\S.*" maxLength={100} autoComplete="name" /></label>
+              <label className="lead-field">Nome da empresa<input value={lead.company} readOnly={attemptLocked} onChange={e => update("company", e.target.value)} required pattern=".*\S.*" maxLength={120} autoComplete="organization" /></label>
+              <div className="lead-location">
+              <label className="lead-field">Cidade<input value={lead.city} readOnly={attemptLocked} onChange={e => update("city", e.target.value)} required pattern=".*\S.*" maxLength={100} autoComplete="address-level2" /></label>
+                <label className="lead-field">Estado (UF)<select required disabled={attemptLocked} autoComplete="address-level1" value={lead.uf} onChange={e => update("uf", e.target.value)}><option value="">Selecione</option>{states.map(uf => <option key={uf}>{uf}</option>)}</select></label>
+              </div>
+              <label className="lead-field">WhatsApp
+                <span className="lead-phone"><span className="lead-phone-prefix" aria-hidden="true">+55</span><input readOnly={attemptLocked} type="tel" inputMode="tel" value={lead.phone} onChange={e => update("phone", formatPhone(e.target.value))} required pattern="\(\d{2}\) \d{4,5}-\d{4}" title="Informe o número com DDD, por exemplo (11) 99999-9999" maxLength={15} autoComplete="tel-national" placeholder="(11) 99999-9999" /></span>
+              </label>
+              <label className="lead-field">E-mail<input readOnly={attemptLocked} type="email" value={lead.email} onChange={e => update("email", e.target.value)} required maxLength={160} autoComplete="email" placeholder="voce@suaoficina.com.br" /></label>
+              <div className="lead-actions"><button className="lead-back" type="button" onClick={() => goTo(4)} disabled={attemptLocked}><UiIcon name="left" /> Voltar</button><button className="button button-orange lead-submit" type="submit" disabled={status === "loading"}>{status === "loading" ? "Enviando…" : "SOLICITAR MEU DIAGNÓSTICO"} <UiIcon name="up-right" /></button></div>
             </> : null}
           </div>
           {status === "error" || status === "uncertain" ? <p className="lead-error" role="alert">{message}</p> : null}

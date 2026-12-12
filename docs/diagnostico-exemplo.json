@@ -1,0 +1,22 @@
+{
+  "name": "Ana Exemplo",
+  "email": "ana@example.invalid",
+  "phone": "+5511999990000",
+  "company": "Oficina Exemplo",
+  "roleLabel": "Sou gerente",
+  "revenueLabel": "Até R$ 20 mil",
+  "landingPage": "http://127.0.0.1:3188/?utm_source=teste&utm_medium=local&utm_campaign=diagnostico&utm_content=modal&utm_term=oficina",
+  "utmSource": "teste",
+  "utmMedium": "local",
+  "utmCampaign": "diagnostico",
+  "utmContent": "modal",
+  "utmTerm": "oficina",
+  "leadId": "f63e0846-1b64-48ad-96bf-79979743b943",
+  "consent": true,
+  "submittedAt": "2026-12-12T14:30:00.000Z",
+  "source": "Site Giraffe Assessoria — Diagnóstico",
+  "challenge": "Aumentar o faturamento",
+  "investment": "Menos de R$ 1.500",
+  "city": "São Paulo",
+  "uf": "SP"
+}
