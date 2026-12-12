@@ -5,7 +5,7 @@
 // a consulta de novo: ela aponta o que deixou de bater. Credenciais ficam só nas variáveis de ambiente (PIPEFY_*).
 //
 // Sem imports de runtime: os testes isolados (tests/*.test.mjs) carregam este arquivo direto no Node.
-import type { revenueOptions, roleOptions } from "./diagnosis";
+import type { legacyRevenueOptions as revenueOptions, legacyRoleOptions as roleOptions } from "./diagnosis";
 
 type RoleValue = (typeof roleOptions)[number]["value"];
 type RevenueValue = (typeof revenueOptions)[number]["value"];

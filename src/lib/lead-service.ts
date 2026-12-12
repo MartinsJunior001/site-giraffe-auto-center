@@ -1,10 +1,11 @@
 import "server-only";
 
-import { revenueOptions, roleOptions } from "@/content/diagnosis";
+import { legacyRevenueOptions, challengeOptions, investmentOptions, states, revenueOptions, roleOptions } from "@/content/diagnosis";
 
 export type LeadPayload = {
   leadId: string;
   submittedAt?: string;
+  challenge?: string; investment?: string; city?: string; uf?: string;
   role: string; revenue: string;
   name: string; email: string; phone: string; company: string;
   consent: boolean; attribution: Record<string, string>; landingPage: string;
@@ -17,6 +18,7 @@ type SendResult =
 
 const roles = new Map<string, string>(roleOptions.map(({ value, label }) => [value, label]));
 const revenues = new Map<string, string>(revenueOptions.map(({ value, label }) => [value, label]));
+const legacyRevenues = new Map<string, string>(legacyRevenueOptions.map(({ value, label }) => [value, label]));
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const WEBHOOK_TIMEOUT_MS = 10000;
 const SOURCE = "Site Giraffe Assessoria — Diagnóstico";
@@ -32,7 +34,12 @@ export function validateLead(value: unknown): value is LeadPayload {
   }
   const fields: Record<string, number> = { role: 40, revenue: 20, name: 100, email: 160, phone: 20, company: 120 };
   if (!Object.entries(fields).every(([key, max]) => typeof lead[key] === "string" && (lead[key] as string).trim().length > 0 && (lead[key] as string).length <= max)) return false;
-  if (!roles.has(lead.role as string) || !revenues.has(lead.revenue as string)) return false;
+  const qualified = ["challenge", "investment", "city", "uf"].some(key => key in lead);
+  if (!roles.has(lead.role as string) || !(qualified ? revenues : legacyRevenues).has(lead.revenue as string)) return false;
+  if (qualified && (!challengeOptions.some(option => option.value === lead.challenge)
+    || !investmentOptions.some(option => option.value === lead.investment)
+    || typeof lead.city !== "string" || !lead.city.trim() || lead.city.length > 100
+    || typeof lead.uf !== "string" || !states.includes(lead.uf))) return false;
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(lead.email as string)) return false;
   const digits = (lead.phone as string).replace(/\D/g, "").length;
   if (digits < 10 || digits > 11) return false;
@@ -56,7 +63,7 @@ export async function sendLead(lead: LeadPayload): Promise<SendResult> {
   }
 
   const roleLabel = roles.get(lead.role);
-  const revenueLabel = revenues.get(lead.revenue);
+  const revenueLabel = (lead.challenge ? revenues : legacyRevenues).get(lead.revenue);
   if (!roleLabel || !revenueLabel) {
     return { ok: false, unavailable: false, reason: "opcao-sem-rotulo" };
   }
@@ -66,6 +73,7 @@ export async function sendLead(lead: LeadPayload): Promise<SendResult> {
     email: lead.email.trim(),
     phone: `+55${lead.phone.replace(/\D/g, "")}`,
     company: lead.company.trim(),
+    ...(lead.challenge ? { challenge: lead.challenge, investment: lead.investment, city: lead.city?.trim(), uf: lead.uf } : {}),
     roleLabel,
     revenueLabel,
     landingPage: lead.landingPage,

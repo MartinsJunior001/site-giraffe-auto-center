@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { createPipefyClient, pipefyConfigFromEnv, PipefyError } from "../src/lib/pipefy.ts";
 import { buildPipefyCard, buildPipefySummary, deliverLeadToPipefy, originText, pipefyPhone } from "../src/lib/pipefy-lead.ts";
 import { pipefyExpectedTypes, pipefyMapping, pipefyRevenueOptions, pipefyRoleOptions } from "../src/content/pipefy.ts";
-import { revenueOptions, roleOptions } from "../src/content/diagnosis.ts";
+import { legacyRevenueOptions as revenueOptions, legacyRoleOptions as roleOptions } from "../src/content/diagnosis.ts";
 
 const SECRET = "segredo-de-teste-nao-vazar";
 const config = { pipeId: "303033937", clientId: "cliente-teste", clientSecret: SECRET, tokenUrl: "https://token.test/oauth/token", apiUrl: "https://api.test/graphql" };
