@@ -125,3 +125,30 @@ O site usa o endereço HTTPS definido em `GIRAFFE_CRM_WEBHOOK_URL` e envia o cab
 | 502 | O webhook falhou ou o site não obteve confirmação válida. Inclui falha de rede, tempo limite de 10 segundos, redirecionamento, status diferente de 200 ou JSON sem o booleano recebido igual a true. |
 
 O botão fica bloqueado durante o envio. Após uma resposta incerta, a nova tentativa na mesma sessão do formulário reutiliza o payload completo. O receptor deve tratar uma repetição de `leadId` como a mesma entrega, inclusive se já tiver gravado o primeiro envio antes de um timeout. Uma recusa marcada com `notSent: true` permite corrigir os dados quando não houve uma tentativa anterior de resultado incerto.
+
+## Correspondência com o card comercial
+
+O site envia 20 chaves. O painel comercial mapeia 19 delas para os campos do card. A vigésima, `consent`, é um booleano que a rota exige como `true` e inclui no webhook. A configuração homologada não atribui essa chave a um campo do card.
+
+| Chave no webhook | Campo no card |
+|---|---|
+| `name` | Nome |
+| `email` | E-mail |
+| `phone` | WhatsApp |
+| `company` | Nome da oficina |
+| `roleLabel` | Função |
+| `revenueLabel` | Faturamento |
+| `landingPage` | Página de origem |
+| `source` | Origem do lead |
+| `utmSource` | UTM Source |
+| `utmMedium` | UTM Medium |
+| `utmCampaign` | UTM Campaign |
+| `utmContent` | UTM Content |
+| `utmTerm` | UTM Term |
+| `leadId` | ID do envio do site |
+| `submittedAt` | Data do envio (UTC) |
+| `challenge` | Principal desafio |
+| `investment` | Investimento mensal disponível |
+| `city` | Cidade |
+| `uf` | UF |
+| `consent` | Sem mapeamento no card |

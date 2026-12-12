@@ -20,7 +20,7 @@ Abra http://localhost:3000. No Windows PowerShell, use `Copy-Item .env.example .
 
 O site ainda não mantém uma cópia dos cadastros no servidor. Sem webhook ou com a política de privacidade incompleta, `/api/leads` responde 503. Não coloque tokens em variáveis `NEXT_PUBLIC_*`. O formulário preserva UTMs e URL de origem no payload.
 
-Veja os [campos e regras de envio do formulário](docs/QUALIFICACAO-LOCAL.md). A [proposta de armazenamento dos cadastros por R$ 0 adicionais](docs/PERSISTENCIA-LEADS.md) está em avaliação. Hoje, interromper o webhook pode impedir a conclusão do cadastro.
+Veja os [campos e regras de envio do formulário](docs/QUALIFICACAO-LOCAL.md). A [proposta de armazenamento](docs/PERSISTENCIA-LEADS.md) ficou fora da entrega aprovada. O [relatório de produção do PR #10](docs/VALIDACAO-PRODUCAO-PR10.md) registra a validação final. Hoje, interromper o webhook pode impedir a conclusão do cadastro.
 
 Se houver uma camada `window.dataLayer` configurada, o formulário publica eventos de etapa, sucesso e erro sem dados pessoais. Nenhuma ferramenta de analytics é carregada por padrão.
 

@@ -105,3 +105,7 @@ O formulário também emite eventos `diagnosis_step`, `lead_submit_success` e `l
 4. Configurar e testar o webhook, proteção contra abuso e o fluxo de resposta ao lead.
 5. Validar visualmente 360, 390, 768, 1024 px e desktop amplo; medir Core Web Vitals em tráfego real.
 6. Configurar URL pública e só então habilitar indexação.
+
+## Checkpoint de encerramento do formulário — 12/12/2026
+
+A entrega de cinco etapas foi publicada e aprovada. A validação em produção encerrou a pendência anterior de conferência do webhook do formulário. A arquitetura entregue usa a conexão comercial existente. A proposta histórica de persistência ficou fora do escopo aprovado. Consulte o [relatório final](./VALIDACAO-PRODUCAO-PR10.md) e o [mapeamento do payload](./QUALIFICACAO-LOCAL.md#correspondência-com-o-card-comercial).
