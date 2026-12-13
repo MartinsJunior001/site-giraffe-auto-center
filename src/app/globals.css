@@ -345,6 +345,12 @@ button { cursor: pointer; }
 .lead-back .ui-icon { width: 16px; height: 16px; }
 .lead-back:disabled { opacity: .55; cursor: wait; }
 .lead-submit { flex: 1; }
+.lead-qualification h3 { display: flex; align-items: center; gap: 10px; color: var(--black); font-weight: 700; }
+.lead-qualification h3 .ui-icon { width: 20px; height: 20px; flex: none; color: var(--orange); }
+.lead-qualification strong { color: #ad4600; white-space: nowrap; }
+.lead-qualification-question { margin: 0; font-size: 16px; font-weight: 600; line-height: 1.5; }
+.lead-qualification .lead-submit { justify-content: center; color: var(--black); }
+@media (max-width: 600px) { .lead-qualification .lead-actions { flex-direction: column; } }
 .lead-error { margin: 16px 0 0; padding: 12px 14px; border-radius: 8px; background: #fff1eb; color: #8a2700; font-size: 13px; line-height: 1.5; }
 .lead-footnote { margin: 22px 0 0; color: #888; font-size: 12px; line-height: 1.5; text-align: center; }
 .lead-footnote a,.lead-error a { text-decoration: underline; text-underline-offset: 3px; }

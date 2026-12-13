@@ -25,7 +25,7 @@ O formulário de cinco etapas entrega um objeto JSON com 20 chaves no corpo de u
   "submittedAt": "2026-12-12T14:30:00.000Z",
   "source": "Site Giraffe Assessoria — Diagnóstico",
   "challenge": "Aumentar o faturamento",
-  "investment": "Menos de R$ 1.500",
+  "investment": "De R$ 1.500 a menos de R$ 2.500",
   "city": "São Paulo",
   "uf": "SP"
 }
@@ -92,13 +92,28 @@ Cada UTM tem até 200 caracteres. O site remove espaços nas extremidades de nom
 
 ### investment
 
-- Menos de R$ 1.500
+Na etapa 04, “Menos de R$ 1.500” abre a pergunta “Vamos alinhar suas expectativas?” dentro do modal. “Sim, quero investir no crescimento” limpa o investimento e reapresenta a lista, preservando as demais respostas. “Ainda não é o momento” fecha o formulário. Ao reabri-lo na mesma página, o visitante retoma a escolha de investimento.
+
+A desistência não gera POST para `/api/leads`, conversão ou redirecionamento. As opções a seguir avançam para a etapa 05. O webhook recebe a opção escolhida quando o visitante envia os dados de contato.
+
 - De R$ 1.500 a menos de R$ 2.500
 - De R$ 2.500 a menos de R$ 4.000
 - De R$ 4.000 a menos de R$ 6.000
 - De R$ 6.000 a menos de R$ 10.000
 - R$ 10.000 ou mais
 - Preciso de orientação para definir o investimento
+
+#### Homologação da etapa 04
+
+O fluxo foi exercitado no Chrome em 1440 × 900 e 390 × 844, com dados fictícios e receptor HTTP em loopback.
+
+| Ação | Resultado verificado |
+|---|---|
+| Escolher o valor abaixo do mínimo | Um único modal mantém “Etapa 04 de 05”. O foco vai para o título da mensagem. |
+| Acionar “Ainda não é o momento” pelo teclado | O foco volta ao botão que abriu o formulário. A URL permanece a mesma. O navegador não faz POST e o receptor não recebe entrega. Nenhuma conversão é registrada. |
+| Reabrir e acionar “Sim, quero investir no crescimento” | A lista volta sem investimento marcado. As respostas de papel, faturamento e desafio permanecem selecionadas ao voltar. |
+| Escolher cada uma das seis alternativas restantes | Todas abrem a etapa 05, inclusive a opção de orientação. |
+| Enviar os dados fictícios na etapa 05 | O receptor recebe um POST com 20 chaves, a escolha final, o mesmo `leadId` e as cinco UTMs. A confirmação gera uma conversão e abre `/obrigado`. |
 
 ### uf
 
