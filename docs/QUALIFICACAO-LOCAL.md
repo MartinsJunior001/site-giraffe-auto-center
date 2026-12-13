@@ -115,6 +115,8 @@ O fluxo foi exercitado no Chrome em 1440 × 900 e 390 × 844, com dados fictíci
 | Escolher cada uma das seis alternativas restantes | Todas abrem a etapa 05, inclusive a opção de orientação. |
 | Enviar os dados fictícios na etapa 05 | O receptor recebe um POST com 20 chaves, a escolha final, o mesmo `leadId` e as cinco UTMs. A confirmação gera uma conversão e abre `/obrigado`. |
 
+Na revisão de 13/12/2026, os 37 testes automatizados, o lint, o TypeScript e o build de produção passaram para o código homologado em `1212f2d`. No domínio público, a conferência da regra termina na etapa de contato, antes de qualquer envio. A revisão publicada e os resultados dessa conferência ficam no [checkpoint da publicação](https://github.com/MartinsJunior001/site-giraffe-auto-center/pull/11#issuecomment-7672131092).
+
 ### uf
 
 AC, AL, AP, AM, BA, CE, DF, ES, GO, MA, MT, MS, MG, PA, PB, PR, PE, PI, RJ, RN, RS, RO, RR, SC, SP, SE, TO.
