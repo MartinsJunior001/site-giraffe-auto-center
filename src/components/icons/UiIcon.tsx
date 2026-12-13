@@ -1,4 +1,4 @@
-export type UiIconName = "up-right" | "down-right" | "right" | "left" | "down" | "plus" | "play" | "close" | "menu" | "cycle";
+export type UiIconName = "up-right" | "down-right" | "right" | "left" | "down" | "plus" | "play" | "close" | "menu" | "cycle" | "info";
 
 export function UiIcon({ name, className = "" }: { name: UiIconName; className?: string }) {
   return <svg className={`ui-icon ${className}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
@@ -8,6 +8,7 @@ export function UiIcon({ name, className = "" }: { name: UiIconName; className?:
     {name === "left" && <path d="M20 12H4m6-6-6 6 6 6" />}
     {name === "down" && <path d="M12 4v16m-6-6 6 6 6-6" />}
     {name === "plus" && <path d="M12 5v14M5 12h14" />}
+    {name === "info" && <><circle cx="12" cy="12" r="9" /><path d="M12 11v5m0-9v.25" /></>}
     {name === "play" && <path d="m9 6 10 6-10 6V6Z" className="ui-icon-accent" />}
     {name === "close" && <path d="M5 5 19 19M19 5 5 19" />}
     {name === "menu" && <path d="M4 6h16M4 12h16M4 18h16" />}

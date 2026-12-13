@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { UiIcon } from "@/components/icons/UiIcon";
-import { challengeOptions, investmentOptions, states, revenueOptions, roleOptions, thankYouPath, whatsappUrl } from "@/content/diagnosis";
+import { belowMinimumInvestment, challengeOptions, investmentOptions, states, revenueOptions, roleOptions, thankYouPath, whatsappUrl } from "@/content/diagnosis";
 import { privacyPolicyComplete, privacyPolicyPath } from "@/content/privacy";
 import { trackEvent } from "@/lib/analytics";
 
@@ -70,7 +70,6 @@ export function DiagnosisForm() {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const honeypot = useRef<HTMLInputElement>(null);
   const stepRef = useRef<HTMLDivElement>(null);
-  const stepChanged = useRef(false);
   const openedAt = useRef(0);
   const attempt = useRef<LeadAttempt | null>(null);
   const sending = useRef(false);
@@ -80,21 +79,20 @@ export function DiagnosisForm() {
   const [status, setStatus] = useState<"idle" | "loading" | "error" | "uncertain" | "unavailable">("idle");
   const [message, setMessage] = useState("");
   const attemptLocked = status === "loading" || status === "uncertain";
+  const showQualification = step === 4 && lead.investment === belowMinimumInvestment;
 
   useEffect(() => () => {
     if (dialogRef.current?.open) document.body.style.overflow = previousOverflow.current;
   }, []);
 
   useEffect(() => {
-    if (!stepChanged.current) return;
-    stepChanged.current = false;
+    if (!dialogRef.current?.open) return;
     stepRef.current?.querySelector<HTMLElement>("input, h3")?.focus();
-  }, [step]);
+  }, [step, showQualification]);
 
   const update = (field: keyof Lead, value: string) => setLead(previous => ({ ...previous, [field]: value }));
 
   function goTo(next: number) {
-    stepChanged.current = true;
     setStep(next);
     setStatus("idle");
     trackEvent("diagnosis_step", { step: next });
@@ -132,6 +130,7 @@ export function DiagnosisForm() {
 
   function pick(field: "role" | "revenue" | "challenge" | "investment", value: string) {
     update(field, value);
+    if (field === "investment" && value === belowMinimumInvestment) return;
     goTo(step + 1);
   }
 
@@ -225,7 +224,17 @@ export function DiagnosisForm() {
               <ChoiceList name="challenge" options={challengeOptions} value={lead.challenge} onPick={value => pick("challenge", value)} />
               <div className="lead-actions"><button className="lead-back" type="button" onClick={() => goTo(2)}><UiIcon name="left" /> Voltar</button></div>
             </> : null}
-            {step === 4 ? <>
+            {showQualification ? <div className="lead-qualification">
+              <h3 tabIndex={-1}><UiIcon name="info" />Vamos alinhar suas expectativas?</h3>
+              <p className="lead-hint">Para desenvolver uma estratégia de marketing consistente e gerar oportunidades de vendas para sua empresa, trabalhamos com um investimento mínimo de <strong>R$ 1.500</strong> por mês, incluindo assessoria e anúncios.</p>
+              <p className="lead-hint">Abaixo desse valor, a capacidade de alcançar os resultados que buscamos para o seu negócio fica limitada.</p>
+              <p className="lead-qualification-question">Você está disposto a investir a partir de <strong>R$ 1.500</strong> mensais para acelerar o crescimento da sua empresa?</p>
+              <div className="lead-actions">
+                <button type="button" className="button button-orange lead-submit" onClick={() => update("investment", "")}>Sim, quero investir no crescimento</button>
+                <button type="button" className="lead-back" onClick={() => { close(); update("investment", ""); }}>Ainda não é o momento</button>
+              </div>
+            </div> : null}
+            {step === 4 && !showQualification ? <>
               <h3 id="investment-title" tabIndex={-1}>Quanto você pretende investir mensalmente para acelerar o crescimento da sua empresa?</h3>
               <p className="lead-hint">Considere o investimento total em assessoria de marketing e anúncios nas plataformas digitais.</p>
               <ChoiceList name="investment" options={investmentOptions} value={lead.investment} onPick={value => pick("investment", value)} />

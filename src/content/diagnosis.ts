@@ -44,8 +44,9 @@ export const challengeOptions = [
   "Estruturar meu marketing do zero",
 ].map(label => ({ value: label, label }));
 
+export const belowMinimumInvestment = "Menos de R$ 1.500";
 export const investmentOptions = [
-  "Menos de R$ 1.500",
+  belowMinimumInvestment,
   "De R$ 1.500 a menos de R$ 2.500",
   "De R$ 2.500 a menos de R$ 4.000",
   "De R$ 4.000 a menos de R$ 6.000",
