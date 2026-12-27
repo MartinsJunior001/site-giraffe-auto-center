@@ -1,9 +1,12 @@
 // Política de privacidade (página /politica-de-privacidade).
 //
-// O texto da página descreve só o que o site faz de fato. Os campos abaixo dependem de confirmação da Giraffe:
-// enquanto algum campo obrigatório estiver vazio, a página mostra o trecho destacado como "a confirmar" e, em
-// produção, o formulário não aceita envios (a rota /api/leads responde 503). Assim nenhum dado pessoal é
+// O texto completo da página fica em src/content/legal/politica-de-privacidade.ts. Os campos abaixo são a trava
+// do formulário de diagnóstico: enquanto algum campo obrigatório estiver vazio, a página avisa que é um rascunho
+// e, em produção, o formulário não aceita envios (a rota /api/leads responde 503). Assim nenhum dado pessoal é
 // coletado com a política incompleta.
+//
+// Os campos precisam dizer o mesmo que o texto publicado: data, razão social, CNPJ, e-mail e endereço são
+// conferidos por tests/legal-pages.test.mjs.
 export const privacyPolicyPath = "/politica-de-privacidade";
 
 type PrivacyPolicy = {
@@ -32,9 +35,10 @@ type PrivacyPolicy = {
 };
 
 export const privacyPolicy: PrivacyPolicy = {
-  // Textos aprovados pela Giraffe em 18/11/2026. Com updatedAt, leadDestination, retention e legalBasis preenchidos,
-  // o formulário aceita envios em produção. Ao mudar a política, atualize updatedAt.
-  updatedAt: "1 de dezembro de 2026",
+  // Campos aprovados pela Giraffe em 18/11/2026; data e endereço atualizados com a política de 27/12/2026.
+  // Com updatedAt, leadDestination, retention e legalBasis preenchidos, o formulário aceita envios em produção.
+  // Ao mudar a política, atualize updatedAt aqui e no texto.
+  updatedAt: "27 de dezembro de 2026",
   legalName: "Giraffe Marketing LTDA",
   cnpj: "40.160.836/0001-78",
   contactEmail: "contato@giraffeassessoria.com.br",
@@ -42,7 +46,7 @@ export const privacyPolicy: PrivacyPolicy = {
   retention: "Os dados enviados pelo formulário, incluindo a página de origem e os parâmetros de campanha (UTM), ficam guardados por até 24 meses a partir do envio. Depois desse prazo, são excluídos ou anonimizados, exceto se você tiver se tornado cliente da Giraffe. Você pode pedir a exclusão antes disso pelo e-mail indicado nesta política.",
   legalBasis: "execução de procedimentos preliminares relacionados a contrato, a pedido do titular dos dados (art. 7º, inciso V, da Lei nº 13.709/2018), já que os dados são usados para responder à sua solicitação de contato sobre os serviços da Giraffe",
   dpo: "",
-  address: "",
+  address: "Av. Geraldo Ademilson Corrêa, 83, Jardim Altos do Pinheiros 1 e 2, Araraquara/SP, CEP 14806-050",
   hosting: "",
   serverLogs: "",
 };

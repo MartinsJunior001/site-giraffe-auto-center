@@ -33,7 +33,7 @@ npx tsc --noEmit
 npm run build
 ```
 
-O lint usa a configuração oficial do Next.js (`eslint.config.mjs`). Rode `node tests/leads-route.e2e.mjs` para testar o envio contra um CRM simulado localmente. Veja [implementação](docs/IMPLEMENTATION.md), [conteúdo pendente](docs/CONTENT.md), [auditoria visual](docs/DESIGN.md) e [plano de movimento](docs/MOTION.md).
+O lint usa a configuração oficial do Next.js (`eslint.config.mjs`). Rode `node tests/leads-route.e2e.mjs` para testar o envio contra um CRM simulado localmente e `node --test tests/legal-pages.test.mjs` para conferir os textos legais e a trava do formulário. Veja [implementação](docs/IMPLEMENTATION.md), [conteúdo pendente](docs/CONTENT.md), [auditoria visual](docs/DESIGN.md) e [plano de movimento](docs/MOTION.md).
 
 ## Publicação
 
@@ -44,4 +44,15 @@ O Dockerfile produz um servidor standalone na porta 3000. O aplicativo de produ�
 - Variáveis de build (públicas, entram no código enviado ao navegador): `NEXT_PUBLIC_SITE_URL=https://giraffeassessoria.com.br` e `NEXT_PUBLIC_INDEXABLE=true`.
 - Variáveis de execução (secretas, só no servidor; não marque como variável de build): `GIRAFFE_CRM_WEBHOOK_URL` e `GIRAFFE_CRM_WEBHOOK_TOKEN`.
 
-Veja o [procedimento de recuperação de entregas](docs/OPERACAO-LEADS.md). A política de privacidade fica em `/politica-de-privacidade` e é preenchida em `src/content/privacy.ts`. Enquanto houver campo obrigatório vazio, a página mostra os trechos "a confirmar" e o formulário não aceita envios em produção. Antes de publicar, confira as duas variáveis de execução. Depois do deploy, valide o recebimento no CRM com dados fictícios.
+Veja o [procedimento de recuperação de entregas](docs/OPERACAO-LEADS.md). ## Giraffe CRM e páginas legais
+
+| Página | Endereço | Onde fica o texto |
+| --- | --- | --- |
+| Giraffe CRM | `/giraffe-crm` | `src/content/giraffe-crm.ts` |
+| Política de Privacidade | `/politica-de-privacidade` | `src/content/legal/politica-de-privacidade.ts` |
+| Termos de Uso | `/termos-de-uso` | `src/content/legal/termos-de-uso.ts` |
+| Exclusão de dados | `/exclusao-de-dados` | `src/content/legal/exclusao-de-dados.ts` |
+
+Os textos foram aprovados pela Giraffe em 27/12/2026: não resuma nem reescreva sem nova aprovação. As três páginas legais são escritas em Markdown simples e desenhadas por `src/components/legal/`. As quatro aparecem no rodapé e no mapa do site, não pedem login e têm título e endereço canônico próprios.
+
+`src/content/privacy.ts` é a trava do formulário de diagnóstico. Enquanto houver campo obrigatório vazio nele, a política avisa que é um rascunho e o formulário não aceita envios em produção. Ao mudar a política, atualize a data e os dados da empresa nos dois arquivos: `tests/legal-pages.test.mjs` reprova se eles disserem coisas diferentes. Antes de publicar, confira as duas variáveis de execução. Depois do deploy, valide o recebimento no CRM com dados fictícios.
