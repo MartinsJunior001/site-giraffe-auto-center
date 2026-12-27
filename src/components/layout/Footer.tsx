@@ -1,15 +1,20 @@
-﻿import Image from "next/image";
+import Image from "next/image";
 import Link from "next/link";
-import { privacyPolicyPath } from "@/content/privacy";
+import { institutionalPages } from "@/content/pages";
 import { siteName, socialLinks } from "@/content/site";
 import { SocialIcon } from "@/components/icons/SocialIcon";
 
-export function Footer() {
+/**
+ * Rodapé do site. Na página inicial, os links de navegação rolam até a seção (#solucoes).
+ * Nas páginas internas (internal), levam de volta à página inicial, já na seção (/#solucoes).
+ */
+export function Footer({ internal = false }: { internal?: boolean }) {
+  const home = internal ? "/" : "";
   return (
     <footer className="footer">
       <div className="container footer-grid">
         <div>
-          <a className="footer-brand" href="#inicio" aria-label="Giraffe Assessoria, voltar ao início">
+          <a className="footer-brand" href={`${home}#inicio`} aria-label="Giraffe Assessoria, voltar ao início">
             <Image
               className="footer-logo"
               src="/images/logos/logo-giraffe-assessoria-branca.png"
@@ -22,9 +27,9 @@ export function Footer() {
         </div>
         <div>
           <span className="label">NAVEGAÇÃO</span>
-          <a href="#solucoes">Soluções</a>
-          <a href="#faq">Perguntas frequentes</a>
-          <a href="#diagnostico">Diagnóstico</a>
+          <a href={`${home}#solucoes`}>Soluções</a>
+          <a href={`${home}#faq`}>Perguntas frequentes</a>
+          <a href={`${home}#diagnostico`}>Diagnóstico</a>
         </div>
         <div>
           <span className="label">CONTATO</span>
@@ -42,7 +47,9 @@ export function Footer() {
       </div>
       <div className="container footer-bottom">
         <span>© {siteName}</span>
-        <Link href={privacyPolicyPath}>Política de privacidade</Link>
+        <nav className="footer-pages" aria-label="Giraffe CRM e páginas legais">
+          {institutionalPages.map((page) => <Link key={page.href} href={page.href}>{page.label}</Link>)}
+        </nav>
       </div>
     </footer>
   );
